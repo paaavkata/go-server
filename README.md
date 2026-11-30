@@ -1,7 +1,11 @@
 # go-server
 
-Shared server-lifecycle library for the platform's Go microservices. Standardizes the
-production-readiness contract from `K8S_HARDENING_PLAN`:
+Shared server-lifecycle library for the platform's Go microservices.
+
+- Import path: `github.com/paaavkata/go-server` (package `goserver`).
+- Latest tag and consumers: see [../README.md](../README.md).
+
+It standardizes the production-readiness contract:
 
 - **Two ports**: business API on `APP_PORT` (default `8080`); observability on `METRICS_PORT`
   (default `9090`) — the latter is **never** exposed via public ingress.
@@ -74,7 +78,7 @@ served through it:
 
 - echoes an incoming `X-Request-ID` on the response, or generates one when absent;
 - stores the id in the request context under the plain string key `"trace_id"`
-  (`goserver.TraceIDKey`), which go-logger's `*Ctx` functions emit as `trace_id`.
+  (`goserver.TraceIDKey`), which go-logger's `*Map(ctx, ...)` functions (`InfofMap` etc.) emit as `trace_id`.
   Pass `c.Request().Context()` down from handlers so the id reaches the logs.
 
 Outbound service-to-service calls forward the same id with `RequestIDTransport`
@@ -91,7 +95,7 @@ Register the consumer-stop and resource closes as shutdown hooks (they run LIFO)
 
 ```go
 mgr.OnShutdown("postgres", func(ctx context.Context) error { return db.Close() })
-mgr.OnShutdown("nats-consumer", func(ctx context.Context) error { consumer.Stop(); return nil })
+mgr.OnShutdown("nats-consumer", func(ctx context.Context) error { return consumer.Close() })
 // nats-consumer stops first, postgres closes last.
 ```
 
@@ -116,6 +120,6 @@ mgr.Registry().MustRegister(myCounter)
 
 ## Chart wiring
 
-Probes target the observability port; `service-deployment-helm-chart` (current 1.7.2) renders the
+Probes target the observability port; `service-deployment-helm-chart` (see its README for the current version) renders the
 `metrics` port and the three probes by default (since 1.3.0), and a `ServiceMonitor` when
 `serviceMonitor.enabled` is set.
