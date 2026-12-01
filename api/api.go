@@ -24,7 +24,7 @@ type Options struct {
 	BasePath  string        // gateway prefix, e.g. "/api/usage"
 	Docs      *swag.Spec    // generated docs.SwaggerInfo; nil disables Swagger
 	AppID     AppIDResolver // AppIDFromHeader or AppIDFixed(id); nil skips resolution
-	BodyLimit string        // default "1M"
+	BodyLimit string        // default "1M"; "none" disables the global limit
 }
 
 // New returns an Echo instance with the fixed pipeline: request id (Pre),
@@ -47,7 +47,9 @@ func New(mgr *goserver.Manager, o Options) *echo.Echo {
 	if limit == "" {
 		limit = "1M"
 	}
-	e.Use(middleware.BodyLimit(limit))
+	if limit != "none" { // "none": the service sets limits per route (uploads)
+		e.Use(middleware.BodyLimit(limit))
+	}
 	if o.AppID != nil {
 		e.Use(appIDMiddleware(o.AppID))
 	}
