@@ -25,6 +25,9 @@ type Options struct {
 	Docs      *swag.Spec    // generated docs.SwaggerInfo; nil disables Swagger
 	AppID     AppIDResolver // AppIDFromHeader or AppIDFixed(id); nil skips resolution
 	BodyLimit string        // default "1M"; "none" disables the global limit
+	// IdentitySkipper exempts matching requests from identity verification. Only for
+	// endpoints that verify a third-party credential themselves (webhooks, CI tokens).
+	IdentitySkipper func(echo.Context) bool
 }
 
 // New returns an Echo instance with the fixed pipeline: request id (Pre),
@@ -42,7 +45,21 @@ func New(mgr *goserver.Manager, o Options) *echo.Echo {
 	e.Use(goserver.EchoAccessLogMiddleware())
 	e.Use(goserver.EchoRecoverMiddleware())
 	e.Use(mgr.EchoMetricsMiddleware())
-	e.Use(identity.Middleware(identity.Config{Service: o.Service, Registerer: mgr.Registry()}))
+	idmw := identity.Middleware(identity.Config{Service: o.Service, Registerer: mgr.Registry()})
+	if o.IdentitySkipper != nil {
+		skip := o.IdentitySkipper
+		e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+			verified := idmw(next)
+			return func(c echo.Context) error {
+				if skip(c) {
+					return next(c)
+				}
+				return verified(c)
+			}
+		})
+	} else {
+		e.Use(idmw)
+	}
 	limit := o.BodyLimit
 	if limit == "" {
 		limit = "1M"
