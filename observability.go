@@ -16,11 +16,18 @@ func (m *Manager) startObservabilityServer() *http.Server {
 	mux.HandleFunc("/readyz", m.health.readyzHandler)
 	mux.HandleFunc("/startupz", m.health.startupzHandler)
 	mux.Handle("/metrics", m.metrics.handler())
-	m.hooksMu.Lock()
-	for p, h := range m.obsExtra {
-		mux.Handle(p, h)
-	}
-	m.hooksMu.Unlock()
+	// Extra routes are looked up per request, so HandleObservability also works when it is
+	// called after StartObservability (api.New is often built after the server starts).
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		m.hooksMu.Lock()
+		h := m.obsExtra[r.URL.Path]
+		m.hooksMu.Unlock()
+		if h == nil {
+			http.NotFound(w, r)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
 
 	srv := &http.Server{
 		Addr:         ":" + m.cfg.MetricsPort,

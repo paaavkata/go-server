@@ -230,7 +230,7 @@ func (m *Manager) stopObservability() {
 }
 
 // HandleObservability adds a route to the observability server (METRICS_PORT,
-// not routed by any ingress). Call it before StartObservability.
+// not routed by any ingress). It may be called before or after StartObservability.
 func (m *Manager) HandleObservability(path string, h http.Handler) {
 	m.hooksMu.Lock()
 	defer m.hooksMu.Unlock()
