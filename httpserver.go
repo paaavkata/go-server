@@ -3,6 +3,7 @@ package goserver
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -34,11 +35,22 @@ type HTTPTimeouts struct {
 //
 //	mgr.Run(mgr.ServeEcho(e, ":"+mgr.Config().AppPort))
 func (m *Manager) ServeEcho(e *echo.Echo, addr string) (func() error, func(context.Context) error) {
-	e.Pre(EchoRequestIDMiddleware())
-	e.Use(EchoAccessLogMiddleware())
-	e.Use(EchoRecoverMiddleware())
+	if _, built := pipelineInstances.Load(e); !built {
+		e.Pre(EchoRequestIDMiddleware())
+		e.Use(EchoAccessLogMiddleware())
+		e.Use(EchoRecoverMiddleware())
+	}
 	return m.ServeHTTP(e, addr)
 }
+
+// pipelineInstances holds the instances built by api.New, which already carry
+// the request id, access log and recovery middlewares in their own order.
+// ponytail: entries are never removed; one pointer per process-lifetime server.
+var pipelineInstances sync.Map
+
+// MarkPipelineInstalled tells ServeEcho that e already has request id, access
+// log and recovery installed. Only the api package calls it.
+func MarkPipelineInstalled(e *echo.Echo) { pipelineInstances.Store(e, struct{}{}) }
 
 // ServeHTTP is ServeEcho for any http.Handler (net/http mux, WebSocket server).
 func (m *Manager) ServeHTTP(h http.Handler, addr string) (func() error, func(context.Context) error) {

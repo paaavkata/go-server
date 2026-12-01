@@ -123,3 +123,57 @@ mgr.Registry().MustRegister(myCounter)
 Probes target the observability port; `service-deployment-helm-chart` (see its README for the current version) renders the
 `metrics` port and the three probes by default (since 1.3.0), and a `ServiceMonitor` when
 `serviceMonitor.enabled` is set.
+
+## Package `api`: standard HTTP bootstrap
+
+`github.com/paaavkata/go-server/api` builds the Echo instance every service uses. Only this
+sub-package imports `go-middleware` and `go-swagger`; importing the root package stays light.
+
+`api.New` installs, in order: request id (Pre), access log (one line per request), recovery,
+HTTP metrics, `identity.Middleware`, body limit (default `1M`), app id resolution. The access log
+wraps recovery so a panic still gets its access line. It also sets the XFF IP extractor and a JSON
+error handler (404, 405, 413, panic and any `echo.HTTPError` answer `{status:"error",message,data}`
+with a fixed sentence, never the error text), and serves `/swagger/*` when `ENV` is not `prod`.
+There is no CORS. `mgr.ServeEcho` does not add its own three middlewares to such an instance.
+In every environment, including prod, `GET /apidoc.json` on the observability port returns the
+document with `basePath` set to `Options.BasePath` (port 9090 is not routed by any ingress).
+
+```go
+e := api.New(mgr, api.Options{
+	Service:  "usage-service",
+	BasePath: "/api/usage",
+	Docs:     docs.SwaggerInfo,
+	AppID:    api.AppIDFromHeader, // or api.AppIDFixed("scantinel")
+})
+v1 := e.Group("/v1")
+v1.GET("/things", func(c echo.Context) error {
+	p := api.Page(c, []string{"created_at", "name"}, "created_at")
+	items, total, err := repo.List(c.Request().Context(), api.AppID(c), p)
+	if err != nil {
+		return api.Fail(c, 500, "internal error", err) // err is logged, never sent
+	}
+	return api.OK(c, "things", api.List(items, total, p))
+})
+mgr.Run(mgr.ServeEcho(e, ":"+mgr.Config().AppPort))
+```
+
+Helpers: `api.OK`, `api.Created`, `api.Fail` (`status` is `error` for every code of 400 or above),
+`api.Page` (`page` from 1, `page_size` default 10 and maximum 100, `sort_by` outside the allowed
+list falls back to the default, `sort_order` `asc` default), `api.List`.
+
+### `api/apitest`
+
+```go
+func TestConformance(t *testing.T) {
+	apitest.AssertConformance(t, e, docs.SwaggerInfo, apitest.Options{
+		BasePath: "/api/usage", NaturalKeys: []string{"role"}, Singletons: []string{"/v1/branding"},
+	})
+}
+```
+
+Checks: route set under `/v1` equals the document operations, `basePath` equals `Options.BasePath`
+without trailing slash, every operation has `x-required-permission`, every path matches the path
+grammar (kebab-case segments, `{<x>_uid}` or listed natural keys, no `admin`, `internal`, `search`,
+`list`, `mine`, no trailing slash or colon; `Exceptions` lists paths exempt from this check), and
+every list `GET` (path not ending in a parameter, not in `Singletons`) declares `page` and
+`page_size`. "Actions only on POST" is not mechanically checkable and is left to review.

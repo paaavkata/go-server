@@ -25,6 +25,7 @@ type Manager struct {
 	shutdownHooks []shutdownHook
 	hooksMu       sync.Mutex
 
+	obsExtra  map[string]http.Handler // guarded by hooksMu
 	obsServer *http.Server
 	obsOnce   sync.Once
 }
@@ -226,4 +227,15 @@ func (m *Manager) stopObservability() {
 	if err := m.obsServer.Shutdown(ctx); err != nil {
 		logger.Errorf("[%s] observability server shutdown: %v", m.cfg.ServiceName, err)
 	}
+}
+
+// HandleObservability adds a route to the observability server (METRICS_PORT,
+// not routed by any ingress). Call it before StartObservability.
+func (m *Manager) HandleObservability(path string, h http.Handler) {
+	m.hooksMu.Lock()
+	defer m.hooksMu.Unlock()
+	if m.obsExtra == nil {
+		m.obsExtra = map[string]http.Handler{}
+	}
+	m.obsExtra[path] = h
 }

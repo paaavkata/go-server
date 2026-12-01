@@ -16,6 +16,11 @@ func (m *Manager) startObservabilityServer() *http.Server {
 	mux.HandleFunc("/readyz", m.health.readyzHandler)
 	mux.HandleFunc("/startupz", m.health.startupzHandler)
 	mux.Handle("/metrics", m.metrics.handler())
+	m.hooksMu.Lock()
+	for p, h := range m.obsExtra {
+		mux.Handle(p, h)
+	}
+	m.hooksMu.Unlock()
 
 	srv := &http.Server{
 		Addr:         ":" + m.cfg.MetricsPort,
