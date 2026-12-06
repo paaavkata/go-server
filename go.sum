@@ -67,8 +67,8 @@ github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8m
 github.com/niemeyer/pretty v0.0.0-20200227124842-a10e7caefd8e/go.mod h1:zD1mROLANZcx1PVRCS0qkT7pwLkGfwJo4zjcN/Tysno=
 github.com/paaavkata/go-logger v0.1.2 h1:xc62Xdv8wuZ3+ZasVIQsl6HDRHQLcXeY3F3Lm6G/AOs=
 github.com/paaavkata/go-logger v0.1.2/go.mod h1:QwMH8+Gzk5lhi/jHleIS89XtfJkBVQuQqwzlEkDK39U=
-github.com/paaavkata/go-middleware v0.5.2 h1:pawmjM9Z8Ie8uIp/wnpwVxUSxJNHdrEbpBCk116VXFw=
-github.com/paaavkata/go-middleware v0.5.2/go.mod h1:tHChME4fF68aRQaEdSOtkrxJFC3lZRWwU+7MHJOCdZ0=
+github.com/paaavkata/go-middleware v0.7.0 h1:3bD5JA67GgFQhv3nGm7gxCs0KRMmEewAYaXqOkrjdLA=
+github.com/paaavkata/go-middleware v0.7.0/go.mod h1:tHChME4fF68aRQaEdSOtkrxJFC3lZRWwU+7MHJOCdZ0=
 github.com/paaavkata/go-swagger v0.1.2 h1:4JKPmwknVyXLmXBT+xQEm+NfAuWpVrd+Q/nyD+DivO4=
 github.com/paaavkata/go-swagger v0.1.2/go.mod h1:KC8M5JzFnMQ4vLuem0IJFgu/XzSi9EnjSzp2XIzSA0g=
 github.com/pelletier/go-toml/v2 v2.2.2 h1:aYUidT7k73Pcl9nb2gScu7NSrKCSHIDE89b3+6Wq+LM=

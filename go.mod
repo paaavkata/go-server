@@ -5,9 +5,10 @@ go 1.26.4
 require (
 	github.com/labstack/echo/v4 v4.16.3
 	github.com/paaavkata/go-logger v0.1.2
-	github.com/paaavkata/go-middleware v0.5.2
+	github.com/paaavkata/go-middleware v0.7.0
 	github.com/paaavkata/go-swagger v0.1.2
 	github.com/prometheus/client_golang v1.19.1
+	github.com/spf13/viper v1.19.0
 	github.com/swaggo/echo-swagger v1.4.1
 	github.com/swaggo/swag v1.16.4
 )
@@ -46,7 +47,6 @@ require (
 	github.com/spf13/afero v1.11.0 // indirect
 	github.com/spf13/cast v1.6.0 // indirect
 	github.com/spf13/pflag v1.0.5 // indirect
-	github.com/spf13/viper v1.19.0 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	github.com/swaggo/files/v2 v2.0.0 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
