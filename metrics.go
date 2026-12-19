@@ -42,7 +42,7 @@ func newMetricsRegistry(_ string) *metricsRegistry {
 		Help: "Current number of HTTP requests being served.",
 	})
 
-	reg.MustRegister(requests, duration, inFlight)
+	reg.MustRegister(requests, duration, inFlight, clientRequests, clientDuration)
 	return &metricsRegistry{registry: reg, requests: requests, duration: duration, inFlight: inFlight}
 }
 

@@ -21,7 +21,8 @@ It standardizes the production-readiness contract:
   redundant but harmless (it handles the panic first).
 - **Metrics** at `/metrics`: Go runtime + process collectors + HTTP middleware
   (`http_requests_total`, `http_request_duration_seconds`, `http_requests_in_flight` by
-  `{method, route, code}`).
+  `{method, route, code}`), and outbound calls made through `MetricsTransport`
+  (`http_client_requests_total`, `http_client_request_duration_seconds`, v0.7.0).
 - **Request id**: `X-Request-ID` echoed or generated on every `ServeEcho` request and logged
   as `trace_id`; `RequestIDTransport` forwards it on outbound calls.
 - **Graceful shutdown**: SIGTERM → readiness 503 → wait for endpoint removal → drain in-flight
@@ -88,6 +89,48 @@ Outbound service-to-service calls forward the same id with `RequestIDTransport`
 client := &http.Client{Transport: &goserver.RequestIDTransport{Base: http.DefaultTransport}}
 req, _ := http.NewRequestWithContext(c.Request().Context(), http.MethodGet, url, nil)
 ```
+
+## Outbound HTTP metrics (v0.7.0)
+
+`MetricsTransport` is an `http.RoundTripper` that counts every call it carries:
+
+| Metric | Labels |
+|---|---|
+| `http_client_requests_total` | `target`, `method`, `code` (status code, or `error` when the call ends without a response) |
+| `http_client_request_duration_seconds` (histogram, default buckets, until the response headers or the error) | `target`, `method` |
+
+The metrics are package level and every `Manager` registers them on `Registry()`, so a client
+built deep inside a service needs no Manager. Nil `Base` means `http.DefaultTransport`. It
+composes with `RequestIDTransport`, `identity.Transport` and a go-safedial transport. It never
+wraps `http.DefaultTransport` globally.
+
+```go
+// in-cluster service: forward the request id too
+client := &http.Client{Timeout: 5 * time.Second, Transport: &goserver.MetricsTransport{
+	Target: "job-service", Base: &goserver.RequestIDTransport{}}}
+
+// third party
+client := &http.Client{Timeout: 10 * time.Second, Transport: &goserver.MetricsTransport{Target: "telegram"}}
+
+// go-safedial client: wrap its transport
+c := safedial.NewHTTPClient(cfg)
+c.Transport = &goserver.MetricsTransport{Target: "webhook", Base: c.Transport}
+```
+
+`target` rule, in this order:
+
+1. `Target`, a fixed name chosen in code (the service or vendor the client talks to). Never a
+   host, URL or user input. Set it on every client that can reach a user-supplied host.
+2. When `Target` is empty, `<svc>` of an in-cluster host: `<svc>.<namespace>.svc`,
+   `<svc>.<namespace>.svc.cluster.local`, or `<svc>.<namespace>` where `<namespace>` is a
+   namespace of the platform cluster (`platform-*`, `fileconvert-*`, `scantinel-*`, `jobs-*`,
+   `data-*` for dev and prod, `keycloak`, `mail`, `infra`, `observability`, `argo-workflows`,
+   `argocd`, `default`, `kube-system`). `<svc>` and `<namespace>` must be DNS labels. At most
+   64 distinct derived names per process; later new ones count as `external`.
+3. Otherwise `external` (`goserver.TargetExternal`): IP addresses, single-label hosts,
+   `localhost`, any public domain.
+
+`method` is one of the nine standard methods; anything else is `OTHER`.
 
 ## HTTP + NATS consumer
 
